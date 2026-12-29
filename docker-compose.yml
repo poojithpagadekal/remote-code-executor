@@ -27,6 +27,7 @@ services:
       - "3000:3000"
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379
     depends_on:
       redis:
         condition: service_started
@@ -39,6 +40,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - HOST_TEMP_PATH=${HOST_TEMP_PATH:?Set HOST_TEMP_PATH in your .env file}
+      - REDIS_URL=redis://redis:6379
     depends_on:
       redis:
         condition: service_started
