@@ -7,4 +7,5 @@ export const ENV = {
   HOST_TEMP_PATH: process.env.HOST_TEMP_PATH || "",
   NODE_ENV: process.env.NODE_ENV || "development",
   CORS_ORIGIN: process.env.CORS_ORIGIN || "http://localhost:5173",
+  COOKIE_SECRET: process.env.COOKIE_SECRET,
 };
