@@ -5,3 +5,10 @@ temp/
 *.log
 temp/*
 !temp/.gitkeep
+/src/generated/prisma
+
+# AI assistant skills added by prisma init
+.agents/
+.claude/skills/
+.windsurf/
+skills-lock.json
