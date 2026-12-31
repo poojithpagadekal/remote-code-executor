@@ -4,6 +4,7 @@ import { runJava } from "./java";
 import { ExecutionResult } from "../../types";
 import { TestCase, TestCaseResult, TestRunResult } from "./execution.types";
 import executionQueue from "./execution.queue";
+import { clean } from "../../utils/clean";
 
 export async function executeCode(
   language: string,
@@ -29,14 +30,18 @@ export async function runTestCases(
 ): Promise<TestRunResult> {
   const jobs = await Promise.all(
     testCases.map((tc) =>
-      executionQueue.add({ language, code, stdin: tc.input }),
+      executionQueue.add({
+        language,
+        code,
+        stdin: tc.input,
+      }),
     ),
   );
 
   const results = await Promise.all(jobs.map((job) => job.finished()));
 
   const testCaseResults: TestCaseResult[] = results.map((result, index) => {
-    const actual = result.stdout.trim();
+    const actual = clean(result.stdout.trim());
     const expected = testCases[index].expected.trim();
     const passed = actual === expected && result.status === "success";
 
@@ -47,7 +52,7 @@ export async function runTestCases(
       actual,
       passed,
       status: result.status,
-      stderr:result.stderr.slice(0,2000),
+      stderr: clean(result.stderr.slice(0, 2000)),
       executionTime: result.executionTime,
     };
   });

@@ -10,6 +10,7 @@ import {
 } from "../../config/constants";
 import { runTestCases } from "./execution.service";
 import { TestCase } from "./execution.types";
+import { prisma } from "../../config/prisma";
 
 export async function executeCode(
   req: Request,
@@ -57,13 +58,21 @@ export async function executeCode(
       "Execution request received",
     );
     await assertQueueHasRoom();
+    const submission = await prisma.submission.create({
+      data: {
+        visitorId: res.locals.visitorId,
+        code: trimmedCode,
+        language: trimmedLanguage,
+        stdin: trimmedStdin,
+      },
+    });
     const job = await executionQueue.add({
       language: trimmedLanguage,
       code: trimmedCode,
       stdin: trimmedStdin,
+      submissionId: submission.id,
     });
     const result = await job.finished();
-
     const id = uuidv4();
     await saveExecution({
       id,
@@ -152,21 +161,49 @@ export async function testCode(
       }
     }
 
-    
-  await assertQueueHasRoom(testCases.length);
+    await assertQueueHasRoom(testCases.length);
 
+    const submission = await prisma.submission.create({
+      data: {
+        visitorId: res.locals.visitorId,
+        code: trimmedCode,
+        language: trimmedLanguage,
+      },
+    });
     logger.info({ language: trimmedLanguage, testCaseCount: testCases.length });
-    const result = await runTestCases(
-      trimmedLanguage,
-      trimmedCode,
-      testCases as TestCase[],
-    );
-    logger.info(
-      { language: trimmedLanguage, passed: result.passed, total: result.total },
-      "Test run completed",
-    );
-
-    res.json(result);
+    try {
+      const result = await runTestCases(
+        trimmedLanguage,
+        trimmedCode,
+        testCases as TestCase[],
+      );
+      const status =
+        result.results.find((r) => r.status !== "success")?.status ?? "success";
+      logger.info(
+        {
+          language: trimmedLanguage,
+          passed: result.passed,
+          total: result.total,
+        },
+        "Test run completed",
+      );
+      await prisma.submission.update({
+        where: { id: submission.id },
+        data: {
+          testResults: result.results,
+          status,
+        },
+      });
+      res.json(result);
+    } catch (error) {
+      await prisma.submission.update({
+        where: { id: submission.id },
+        data: {
+          status: "internal_error",
+        },
+      });
+      throw error;
+    }
   } catch (error) {
     next(error);
   }

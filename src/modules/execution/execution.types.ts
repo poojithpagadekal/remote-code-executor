@@ -1,16 +1,20 @@
+import { ExecutionResult } from "../../types";
+
 export interface TestCase {
   input: string;
   expected: string;
+  id: string;
 }
 
-export interface TestCaseResult {
+export type TestCaseResult = {
   index: number;
   input: string;
   expected: string;
   actual: string;
   passed: boolean;
-  status: string;
+  status: ExecutionResult["status"];
   executionTime: number;
+  stderr: string;
 }
 
 export interface TestRunResult {

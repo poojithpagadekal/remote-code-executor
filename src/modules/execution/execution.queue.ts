@@ -6,6 +6,7 @@ export interface ExecutionJob {
   language: string;
   code: string;
   stdin: string;
+  submissionId?: string;
 }
 
 export class QueueFullError extends Error {
