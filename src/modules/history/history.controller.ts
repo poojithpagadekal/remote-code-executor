@@ -1,17 +1,28 @@
 import { Request, Response, NextFunction } from "express";
 import { getExecution, getExecutions } from "./history.service";
 import logger from "../../config/logger";
+import { validate } from "uuid";
 
 export async function listExecutions(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    const records = await getExecutions();
-    logger.info({ count: records.length }, "Fetched execution history");
+    const visitorId = res.locals.visitorId;
+    const cursor = req.query.cursor;
+    if (
+      cursor !== undefined &&
+      (!validate(cursor) || typeof cursor !== "string")
+    ) {
+      res.status(400).json({ error: "Invalid cursor" });
+      return;
+    }
+    const records = await getExecutions(visitorId, cursor);
+    logger.info({ count: records.items.length }, "Fetched execution history");
     res.json(records);
   } catch (error) {
+    console.log(error);
     next(error);
   }
 }

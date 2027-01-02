@@ -1,7 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { v4 as uuidv4 } from "uuid";
 import executionQueue, { assertQueueHasRoom } from "./execution.queue";
-import { saveExecution } from "../history/history.service";
 import logger from "../../config/logger";
 import {
   SUPPORTED_LANGUAGES,
@@ -73,19 +71,7 @@ export async function executeCode(
       submissionId: submission.id,
     });
     const result = await job.finished();
-    const id = uuidv4();
-    await saveExecution({
-      id,
-      language: trimmedLanguage,
-      code: trimmedCode,
-      stdin: trimmedStdin,
-      stdout: result.stdout,
-      stderr: result.stderr,
-      status: result.status,
-      exitCode: result.exitCode,
-      executionTime: result.executionTime,
-      createdAt: new Date().toISOString(),
-    });
+    const id = submission.id;
 
     logger.info(
       {

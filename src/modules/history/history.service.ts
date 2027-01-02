@@ -1,39 +1,43 @@
-import redisClient from "../../config/redis";
+import { prisma } from "../../config/prisma";
+import { Submission } from "../../generated/prisma/client";
+import { validate as isUuid } from "uuid";
 
-export interface ExecutionRecord {
-  id: string;
-  language: string;
-  code: string;
-  stdin: string;
-  stdout: string;
-  stderr: string;
-  status: string;
-  exitCode: number;
-  executionTime: number;
-  createdAt: string;
-}
-
-export async function saveExecution(record: ExecutionRecord): Promise<void> {
-  const key = `execution:${record.id}`;
-  await redisClient.set(key, JSON.stringify(record), {
-    EX: 60 * 60 * 24 * 7,
+export async function getExecution(submissionId: string) {
+  if (!isUuid(submissionId)) return null;
+  const record = await prisma.submission.findUnique({
+    where: {
+      id: submissionId,
+    },
+    omit: {
+      visitorId: true,
+    },
   });
-
-  await redisClient.lPush("executions:list", record.id);
-  await redisClient.lTrim("executions:list", 0, 19);
+  if (!record) {
+    return null;
+  }
+  const { executionTimeMs, ...rest } = record;
+  return { ...rest, executionTime: executionTimeMs };
 }
+const PAGE_SIZE = 20;
 
-export async function getExecution(
-  id: string,
-): Promise<ExecutionRecord | null> {
-  const data = await redisClient.get(`execution:${id}`);
-  if (!data) return null;
-  return JSON.parse(data);
-}
-
-export async function getExecutions(): Promise<ExecutionRecord[]> {
-  const ids = await redisClient.lRange("executions:list", 0, -1);
-  if (ids.length === 0) return [];
-  const records = await Promise.all(ids.map((id) => getExecution(id)));
-  return records.filter((r): r is ExecutionRecord => r !== null);
+export async function getExecutions(visitorId: string, cursor?: string) {
+  const rows = await prisma.submission.findMany({
+    where: { visitorId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: PAGE_SIZE + 1,
+    ...(cursor && {
+      cursor: { id: cursor },
+      skip: 1,
+    }),
+    select: {
+      id: true,
+      language: true,
+      status: true,
+      createdAt: true,
+      executionTimeMs: true,
+    },
+  });
+  const items = rows.slice(0, PAGE_SIZE);
+  const hasMore = rows.length > PAGE_SIZE;
+  return { items, nextCursor: hasMore ? items[items.length - 1].id : null };
 }
